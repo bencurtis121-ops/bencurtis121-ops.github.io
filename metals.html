@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Metals">
+<meta name="apple-mobile-web-app-title" content="Markets">
 <meta name="theme-color" content="#121316">
 <title>Metals Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121316'/%3E%3Cpath d='M12 44h40l-6-14H18z' fill='%23d4a640'/%3E%3Cpath d='M20 28h24l-5-11H25z' fill='%23e9c86a'/%3E%3C/svg%3E">
@@ -15,17 +15,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm trading-desk instrument, numbers first
-   IDEA: a stack of bullion bars, each bar a live quote
-   PICTURE: four metal-coloured bars with price + sparkline
-   COLOUR/TYPE: charcoal ground, each metal its own colour; Red Hat Display/Text
-   LAYOUT: header, total-value strip, bar cards, holdings editor */
+   IDEA: a stack of bars, each one a live quote, grouped like a commodities board
+   PICTURE: colour-keyed quote cards with price + sparkline
+   COLOUR/TYPE: charcoal ground, each market its own colour; Red Hat Display/Text
+   LAYOUT: header, group filter, stack value, grouped cards, holdings editor */
 :root{--bg:#121316;--card:#1b1d21;--line:#2a2d33;--ink:#eef0f2;--dim:#9aa1aa;--up:#4cc38a;--down:#ef6a5a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
 .wrap{max-width:720px;margin:0 auto;padding:18px 16px 40px}
 h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif}
-button,input,select{font:inherit;color:inherit}
+button,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -36,171 +36,202 @@ button,input,select{font:inherit;color:inherit}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}
 .status{color:var(--dim);font-size:13px;display:flex;align-items:center;gap:6px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
 .dot.live{background:var(--up);box-shadow:0 0 0 0 rgba(76,195,138,.6);animation:pulse 2s infinite}
 .dot.err{background:var(--down)}
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(76,195,138,0)}100%{box-shadow:0 0 0 0 rgba(76,195,138,0)}}
 .iconbtn{min-width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px;padding:0 12px}
-.iconbtn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid #e9c86a;outline-offset:2px}
-.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
-.seg button{flex:1;min-height:38px;border:0;background:none;border-radius:9px;cursor:pointer;color:var(--dim);font-weight:600;font-size:14px}
-.seg button[aria-pressed=true]{background:#2c3038;color:var(--ink)}
-.controls{display:flex;gap:10px;margin-bottom:16px}
-.controls .seg{flex:1}
+.iconbtn:focus-visible,.seg button:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid #e9c86a;outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font-weight:600;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:#2c3038;color:var(--ink);border-color:#3a3f48}
 </style>
 <header>
   <div>
-    <h1>Precious metals</h1>
+    <h1>Markets</h1>
     <div class="status"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
   </div>
   <button class="iconbtn" id="refresh" aria-label="Refresh prices">↻</button>
 </header>
-<div class="controls">
-  <div class="seg" role="group" aria-label="Unit" id="units"></div>
-</div>
+<div class="chips" role="group" aria-label="Show markets" id="chips"></div>
 
 <style>
-.total{background:linear-gradient(135deg,#2a2414,#1b1d21 70%);border:1px solid #3a321c;border-radius:18px;padding:16px 18px;margin-bottom:16px}
+.total{background:linear-gradient(135deg,#2a2414,#1b1d21 70%);border:1px solid #3a321c;border-radius:18px;padding:16px 18px;margin-bottom:18px}
 .total small{color:var(--dim);font-size:13px}
 .total .big{font-size:clamp(30px,8vw,44px);font-weight:800;line-height:1.1;white-space:nowrap}
 .total .sub{font-size:14px;color:var(--dim)}
 .total[hidden]{display:none}
 </style>
 <section class="total" id="total" hidden>
-  <small>Your stack</small>
+  <small>Your holdings</small>
   <div class="big" id="totalVal">—</div>
   <div class="sub" id="totalSub"></div>
 </section>
 
 <style>
-.bars{display:grid;gap:12px}
-.bar{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px 12px;overflow:hidden}
+.group{margin-bottom:22px}.group[hidden]{display:none}
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 10px}
+h2{font-size:20px;margin:0;font-weight:700}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+.seg button{min-height:34px;padding:0 10px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--dim);font-weight:600;font-size:13px}
+.seg button[aria-pressed=true]{background:#2c3038;color:var(--ink)}
+.bars{display:grid;gap:10px}
+.bar{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 16px 12px 20px;overflow:hidden}
 .bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--m)}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .name{font-family:"Red Hat Display";font-weight:700;font-size:18px}
 .sym{color:var(--dim);font-size:13px;margin-left:6px}
-.price{font-family:"Red Hat Display";font-weight:800;font-size:clamp(24px,6.5vw,32px);white-space:nowrap;color:var(--m)}
+.price{font-family:"Red Hat Display";font-weight:800;font-size:clamp(24px,6.5vw,30px);white-space:nowrap;color:var(--m)}
 .chg{font-size:14px;font-weight:600;white-space:nowrap}
 .chg.up{color:var(--up)}.chg.down{color:var(--down)}.chg.flat{color:var(--dim)}
-.meta{font-size:13px;color:var(--dim)}
-.spark{height:44px;margin-top:8px;position:relative}
-.spark:empty{height:0;margin:0}
+.meta{font-size:13px;color:var(--dim);text-align:right}
+.spark{height:40px;margin-top:6px;position:relative}.spark:empty{height:0;margin:0}
 .spark svg{position:absolute;inset:0;width:100%;height:100%}
-.hold{font-size:13px;color:var(--dim);margin-top:4px}
-.ratio{margin-top:14px;font-size:14px;color:var(--dim);text-align:center}
+.hold{font-size:13px;color:var(--dim);margin-top:4px}.hold:empty{display:none}
+.ratio{font-size:14px;color:var(--dim);margin:10px 2px 0}
+.link{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:1px dashed var(--line);border-radius:14px;padding:12px 16px;color:var(--dim);font-size:14px;text-decoration:none;min-height:48px}
+.link b{color:var(--ink);font-weight:600}
 </style>
-<section class="bars" id="bars" aria-live="polite"></section>
-<div class="ratio" id="ratio"></div>
+<main id="groups" aria-live="polite"></main>
 
 <style>
-details{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 16px}
+details{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 16px}
 summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;font-family:"Red Hat Display";font-size:17px}
-.field{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:10px;margin:10px 0}
+.field{display:grid;grid-template-columns:120px minmax(0,1fr) auto;align-items:center;gap:10px;margin:10px 0}
 .field input{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#121316;padding:0 12px;font-size:16px}
+.field em{font-style:normal;color:var(--dim);font-size:13px;width:44px}
 .note{font-size:13px;color:var(--dim);margin:8px 0 14px}
 footer{margin-top:20px;font-size:13px;color:var(--dim);text-align:center}
 footer a{color:var(--dim)}
 </style>
-<details id="holdDetails">
-  <summary>My holdings (troy oz)</summary>
+<details>
+  <summary>My holdings</summary>
   <div id="holdFields"></div>
-  <p class="note">Saved on this device only. Value uses the live spot price, not dealer buy/sell prices.</p>
+  <p class="note">Saved on this device only. Values use the market price, not dealer buy/sell prices.</p>
 </details>
-<footer>Spot prices in USD from <a href="https://gold-api.com" target="_blank" rel="noopener">gold-api.com</a>. Refreshes every minute while open.</footer>
+<footer>Metals &amp; crypto: <a href="https://gold-api.com" target="_blank" rel="noopener">gold-api.com</a>, live. Oil: <a href="https://americasoilwatch.com/api" target="_blank" rel="noopener">AmericasOilWatch</a>; natural gas: <a href="https://eurooilwatch.com/api" target="_blank" rel="noopener">EuroOilWatch</a> — futures daily closes. All USD. Refreshes every minute while open.</footer>
 
 </div>
 <script>
 {
-const METALS=[
-  {s:'XAU',n:'Gold',c:'#e3b54a'},
-  {s:'XAG',n:'Silver',c:'#c9d0d7'},
-  {s:'XPT',n:'Platinum',c:'#9fb8c4'},
-  {s:'XPD',n:'Palladium',c:'#d6b89a'}];
-const UNITS=[{k:'oz',l:'Troy oz',f:1},{k:'g',l:'Gram',f:1/31.1034768},{k:'kg',l:'Kilo',f:1000/31.1034768}];
+const GROUPS=[{k:'prec',n:'Precious metals'},{k:'ind',n:'Industrial metals'},{k:'energy',n:'Energy'},{k:'crypto',n:'Crypto'}];
+const A=[
+  {s:'XAU',n:'Gold',c:'#e3b54a',g:'prec',src:'ga',w:1,hu:'oz'},
+  {s:'XAG',n:'Silver',c:'#c9d0d7',g:'prec',src:'ga',w:1,hu:'oz'},
+  {s:'XPT',n:'Platinum',c:'#9fb8c4',g:'prec',src:'ga',w:1,hu:'oz'},
+  {s:'XPD',n:'Palladium',c:'#d6b89a',g:'prec',src:'ga',w:1,hu:'oz'},
+  {s:'HG',n:'Copper',c:'#d9825b',g:'ind',src:'ga',per:'per lb',hu:'lb'},
+  {s:'WTI',n:'WTI crude oil',c:'#8f9bff',g:'energy',src:'wti',per:'per barrel',daily:1},
+  {s:'BRENT',n:'Brent crude oil',c:'#6fc1e8',g:'energy',src:'brent',per:'per barrel',daily:1},
+  {s:'NG',n:'Natural gas',c:'#7fd6a8',g:'energy',src:'gas',per:'per MMBtu',daily:1,d:3},
+  {s:'BTC',n:'Bitcoin',c:'#f2a03d',g:'crypto',src:'ga',per:'per coin',hu:'coins',d:0},
+  {s:'ETH',n:'Ethereum',c:'#a99cf0',g:'crypto',src:'ga',per:'per coin',hu:'coins'}];
+const UNITS=[{k:'oz',l:'oz',p:'per troy oz',f:1},{k:'g',l:'g',p:'per gram',f:1/31.1034768},{k:'kg',l:'kg',p:'per kilo',f:1000/31.1034768}];
 const store={get(k,d){try{const v=localStorage.getItem('mt_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mt_'+k,JSON.stringify(v))}catch(e){}}};
-let unit=store.get('unit','oz');
-let hist=store.get('hist',{});      // {XAU:[[t,p],...]}
-let hold=store.get('hold',{});      // {XAU:1.5}
-let latest={};
+let unit=store.get('unit','oz'),hist=store.get('hist',{}),hold=store.get('hold',{}),latest=store.get('latest',{}),info=store.get('info',{});
+let shown=store.get('shown',GROUPS.map(g=>g.k));
 const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const usd=(v,d=2)=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const uf=()=>UNITS.find(u=>u.k===unit).f;
+const shortDate=t=>new Date(t).toLocaleDateString([], {month:'short',day:'numeric'});
 
-// unit switch
-$('units').innerHTML=UNITS.map(u=>`<button data-u="${u.k}" aria-pressed="${u.k===unit}">${u.l}</button>`).join('');
+// filter chips
+$('chips').innerHTML=GROUPS.map(g=>`<button class="chip" data-g="${g.k}" aria-pressed="${shown.includes(g.k)}">${g.n}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.g;
+  shown=shown.includes(k)?shown.filter(x=>x!==k):[...shown,k];if(!shown.length)shown=[k];store.set('shown',shown);
+  for(const c of $('chips').children)c.setAttribute('aria-pressed',shown.includes(c.dataset.g));layout();render()});
+
+// groups + cards
+$('groups').innerHTML=GROUPS.map(g=>`<section class="group" id="grp_${g.k}"><div class="ghead"><h2>${g.n}</h2>${g.k==='prec'?
+  `<div class="seg" role="group" aria-label="Weight unit" id="units">${UNITS.map(u=>`<button data-u="${u.k}" aria-pressed="${u.k===unit}">${u.l}</button>`).join('')}</div>`:''}</div>
+  <div class="bars">${A.filter(a=>a.g===g.k).map(a=>`<article class="bar" style="--m:${a.c}">
+   <div class="row"><div><span class="name">${a.n}</span><span class="sym">${a.s}</span></div><span class="chg flat" id="g_${a.s}"></span></div>
+   <div class="row"><span class="price" id="p_${a.s}">—</span><span class="meta" id="r_${a.s}"></span></div>
+   <div class="spark" id="s_${a.s}"></div><div class="hold" id="o_${a.s}"></div></article>`).join('')}
+   ${g.k==='ind'?`<a class="link" href="https://metalcharts.org/metals/lc" target="_blank" rel="noopener"><span><b>Lithium</b> · no free live feed</span><span>View price ↗</span></a>`:''}</div>
+  ${g.k==='prec'?'<div class="ratio" id="ratio"></div>':''}</section>`).join('');
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unit=b.dataset.u;store.set('unit',unit);
   for(const x of $('units').children)x.setAttribute('aria-pressed',x.dataset.u===unit);render()});
+function layout(){for(const g of GROUPS)$('grp_'+g.k).hidden=!shown.includes(g.k)}
+layout();
 
 // holdings
-$('holdFields').innerHTML=METALS.map(m=>`<label class="field"><span>${m.n}</span><input type="number" inputmode="decimal" min="0" step="any" id="h_${m.s}" placeholder="0"></label>`).join('');
-for(const m of METALS){const i=$('h_'+m.s);if(hold[m.s])i.value=hold[m.s];
-  i.addEventListener('input',()=>{const v=parseFloat(i.value);if(v>0)hold[m.s]=v;else delete hold[m.s];store.set('hold',hold);render()})}
+const HA=A.filter(a=>a.hu);
+$('holdFields').innerHTML=HA.map(a=>`<label class="field"><span>${a.n}</span><input type="number" inputmode="decimal" min="0" step="any" id="h_${a.s}" placeholder="0"><em>${a.hu}</em></label>`).join('');
+for(const a of HA){const i=$('h_'+a.s);if(hold[a.s])i.value=hold[a.s];
+  i.addEventListener('input',()=>{const v=parseFloat(i.value);if(v>0)hold[a.s]=v;else delete hold[a.s];store.set('hold',hold);render()})}
 
-// cards
-$('bars').innerHTML=METALS.map(m=>`<article class="bar" style="--m:${m.c}" id="c_${m.s}">
-  <div class="row"><div><span class="name">${m.n}</span><span class="sym">${m.s}</span></div><span class="chg flat" id="g_${m.s}"></span></div>
-  <div class="row"><span class="price" id="p_${m.s}">—</span><span class="meta" id="r_${m.s}"></span></div>
-  <div class="spark" id="s_${m.s}"></div>
-  <div class="hold" id="o_${m.s}"></div></article>`).join('');
-
-function baseline(arr){ // point closest to 24h ago, else oldest
-  const target=Date.now()-864e5;let best=arr[0];
-  for(const pt of arr){if(pt[0]<=target)best=pt;else break}
-  return best}
+function baseline(arr){const target=Date.now()-864e5;let best=arr[0];for(const pt of arr){if(pt[0]<=target)best=pt;else break}return best}
 function ago(t){const m=Math.round((Date.now()-t)/6e4);if(m<60)return m+'m';const h=Math.round(m/60);return h<48?h+'h':Math.round(h/24)+'d'}
 
-function spark(m){
-  const el=$('s_'+m.s),arr=(hist[m.s]||[]).filter(p=>p[0]>=Date.now()-7*864e5);
-  if(arr.length<2){el.innerHTML='';return}
-  const W=el.clientWidth||300,H=el.clientHeight||44,ps=arr.map(p=>p[1]);
+function spark(a){
+  const el=$('s_'+a.s),arr=(hist[a.s]||[]).filter(p=>p[0]>=Date.now()-(a.daily?30:7)*864e5);
+  if(arr.length<2||!el.clientWidth){el.innerHTML='';return}
+  const W=el.clientWidth,H=40,ps=arr.map(p=>p[1]);
   const lo=Math.min(...ps),hi=Math.max(...ps),rg=hi-lo||1,t0=arr[0][0],tr=(arr[arr.length-1][0]-t0)||1;
   const pts=arr.map(p=>[((p[0]-t0)/tr)*(W-4)+2,H-4-((p[1]-lo)/rg)*(H-8)]);
-  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(''),L=pts[pts.length-1];
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-   <path d="${d}L${W-2} ${H}L2 ${H}Z" fill="${m.c}" opacity=".12"/>
-   <path d="${d}" fill="none" stroke="${m.c}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-   <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3" fill="${m.c}"/></svg>`}
+   <path d="${d}L${W-2} ${H}L2 ${H}Z" fill="${a.c}" opacity=".12"/>
+   <path d="${d}" fill="none" stroke="${a.c}" stroke-width="2" stroke-linejoin="round"/>
+   <circle cx="${L[0]}" cy="${L[1]}" r="3" fill="${a.c}"/></svg>`}
 
 function render(){
-  const f=uf();let total=0,any=false;
-  for(const m of METALS){
-    const p=latest[m.s];if(p==null)continue;
-    $('p_'+m.s).textContent=usd(p*f,unit==='g'?2:2);
-    $('r_'+m.s).textContent='per '+(unit==='oz'?'troy oz':unit==='g'?'gram':'kg');
-    const arr=hist[m.s]||[],g=$('g_'+m.s);
-    if(arr.length>1){const b=baseline(arr),d=p-b[1],pc=d/b[1]*100,cls=Math.abs(pc)<.005?'flat':d>0?'up':'down';
-      g.className='chg '+cls;g.textContent=(d>=0?'▲ ':'▼ ')+usd(Math.abs(d*f))+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%) · '+ago(b[0]);
-      g.title='Change since '+new Date(b[0]).toLocaleString()}
-    else{g.className='chg flat';g.textContent='Tracking started'}
-    const h=hold[m.s];
-    if(h){const v=h*p;total+=v;any=true;$('o_'+m.s).textContent=`You hold ${h} oz · ${usd(v)}`}else $('o_'+m.s).textContent='';
-    spark(m)}
-  $('total').hidden=!any;
-  if(any){$('totalVal').textContent=usd(total);
-    const parts=METALS.filter(m=>hold[m.s]&&latest[m.s]).map(m=>m.n+' '+Math.round(hold[m.s]*latest[m.s]/total*100)+'%');
-    $('totalSub').textContent=parts.join(' · ')}
-  if(latest.XAU&&latest.XAG)$('ratio').textContent='Gold/silver ratio '+(latest.XAU/latest.XAG).toFixed(1)+' · Gold/platinum '+(latest.XAU/(latest.XPT||NaN)).toFixed(2)}
+  let total=0;const parts=[];
+  for(const a of A){
+    const p=latest[a.s];if(p==null)continue;
+    const f=a.w?uf():1,dec=a.d??2,g=$('g_'+a.s),inf=info[a.s]||{};
+    $('p_'+a.s).textContent=usd(p*f,dec);
+    $('r_'+a.s).textContent=a.w?UNITS.find(u=>u.k===unit).p:a.per+(a.daily&&inf.t?' · close '+shortDate(inf.t):'');
+    if(a.daily&&inf.chg!=null){const pc=inf.chg,cls=Math.abs(pc)<.005?'flat':pc>0?'up':'down';
+      g.className='chg '+cls;g.textContent=(pc>=0?'▲ +':'▼ ')+pc.toFixed(2)+'% · day'}
+    else{const arr=hist[a.s]||[];
+      if(arr.length>1){const b=baseline(arr),d=p-b[1],pc=d/b[1]*100,cls=Math.abs(pc)<.005?'flat':d>0?'up':'down';
+        g.className='chg '+cls;g.textContent=(d>=0?'▲ ':'▼ ')+usd(Math.abs(d*f),dec)+' ('+(pc>=0?'+':'')+pc.toFixed(2)+'%) · '+ago(b[0]);
+        g.title='Change since '+new Date(b[0]).toLocaleString()}
+      else{g.className='chg flat';g.textContent='Tracking started'}}
+    const h=hold[a.s];
+    if(h){const v=h*p;total+=v;parts.push([a.n,v]);$('o_'+a.s).textContent=`You hold ${h} ${a.hu} · ${usd(v)}`}else $('o_'+a.s).textContent='';
+    spark(a)}
+  $('total').hidden=!parts.length;
+  if(parts.length){$('totalVal').textContent=usd(total);
+    $('totalSub').textContent=parts.sort((x,y)=>y[1]-x[1]).map(([n,v])=>n+' '+Math.round(v/total*100)+'%').join(' · ')}
+  if(latest.XAU&&latest.XAG)$('ratio').textContent='Gold/silver ratio '+(latest.XAU/latest.XAG).toFixed(1)+(latest.XPT?' · Gold/platinum '+(latest.XAU/latest.XPT).toFixed(2):'')}
+
+const getJSON=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+let daily={},dailyAt=0;
+async function loadDaily(){ // oil & gas settle once a day; refresh every 15 min
+  if(Date.now()-dailyAt<9e5)return;
+  const [w,b,gs]=await Promise.allSettled([getJSON('https://americasoilwatch.com/api/v1/wti'),getJSON('https://americasoilwatch.com/api/v1/brent'),getJSON('https://eurooilwatch.com/api/v1/gas')]);
+  if(w.status==='fulfilled')daily.WTI={p:+w.value.priceUsd,chg:w.value.changePct,t:w.value.observedAt||w.value.sessionDate};
+  if(b.status==='fulfilled')daily.BRENT={p:+b.value.priceUsd,chg:b.value.changePct,t:b.value.observedAt||b.value.sessionDate};
+  if(gs.status==='fulfilled'&&gs.value.hh){const hh=gs.value.hh;daily.NG={p:+hh.priceUsdMmbtu,chg:hh.changePct,t:hh.observedAt||gs.value.lastUpdated}}
+  dailyAt=Date.now()}
 
 async function load(){
   $('status').textContent='Updating…';$('dot').className='dot';
-  const res=await Promise.allSettled(METALS.map(m=>fetch('https://api.gold-api.com/price/'+m.s,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})));
+  const ga=A.filter(a=>a.src==='ga');
+  const [res]=await Promise.all([Promise.allSettled(ga.map(a=>getJSON('https://api.gold-api.com/price/'+a.s))),loadDaily().catch(()=>{})]);
   let ok=0,newest=0;const now=Date.now();
-  res.forEach((r,i)=>{if(r.status!=='fulfilled')return;const m=METALS[i],p=Number(r.value.price);if(!(p>0))return;ok++;
-    latest[m.s]=p;const t=Date.parse(r.value.updatedAt)||now;newest=Math.max(newest,t);
-    const a=hist[m.s]||(hist[m.s]=[]),last=a[a.length-1];
-    if(!last||now-last[0]>=5*6e4)a.push([now,p]);else last[1]=p;   // one point per 5 min
-    while(a.length&&a[0][0]<now-30*864e5)a.shift()});
-  store.set('hist',hist);store.set('latest',latest);
+  const put=(a,p,t)=>{if(!(p>0))return;ok++;latest[a.s]=p;
+    const a2=hist[a.s]||(hist[a.s]=[]),last=a2[a2.length-1],gap=a.daily?6*36e5:5*6e4;
+    if(!last||now-last[0]>=gap)a2.push([now,p]);else last[1]=p;
+    while(a2.length&&a2[0][0]<now-30*864e5)a2.shift()};
+  res.forEach((r,i)=>{if(r.status!=='fulfilled')return;const a=ga[i],t=Date.parse(r.value.updatedAt)||now;newest=Math.max(newest,t);
+    info[a.s]={t};put(a,Number(r.value.price),t)});
+  for(const a of A.filter(x=>x.daily)){const d=daily[a.s];if(!d)continue;info[a.s]={t:Date.parse(d.t)||null,chg:typeof d.chg==='number'?d.chg:null};put(a,d.p)}
+  store.set('hist',hist);store.set('latest',latest);store.set('info',info);
   if(ok){$('dot').className='dot live';$('status').textContent='Live · updated '+new Date(newest||now).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
-  else{$('dot').className='dot err';$('status').textContent=Object.keys(latest).length?'Offline · showing last prices':'Can’t reach price feed'}
+  else{$('dot').className='dot err';$('status').textContent=Object.keys(latest).length?'Offline · showing last prices':'Can’t reach price feeds'}
   render()}
 
-latest=store.get('latest',{});render();load();
+render();load();
 let timer=setInterval(load,6e4);
-$('refresh').addEventListener('click',load);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInterval(timer)}else{load();clearInterval(timer);timer=setInterval(load,6e4)}});
-const ro=new ResizeObserver(()=>METALS.forEach(spark));ro.observe($('bars'));
+$('refresh').addEventListener('click',()=>{dailyAt=0;load()});
+document.addEventListener('visibilitychange',()=>{clearInterval(timer);if(!document.hidden){load();timer=setInterval(load,6e4)}});
+const ro=new ResizeObserver(()=>A.forEach(spark));ro.observe($('groups'));
 }
 </script>
 </body>
